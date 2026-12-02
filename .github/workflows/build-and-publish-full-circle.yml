@@ -100,8 +100,12 @@ jobs:
           touch source/dist/.nojekyll
           echo "${{ steps.source.outputs.sha }}" > source/dist/full-circle-source-sha.txt
           test -s source/dist/fc-worker.js
-          grep -q 'full-circle-release" content="313"' source/dist/index.html
-          grep -q "full-circle-target-v313" source/dist/fc-worker.js
+          # Verify the release against the checked-out canonical source rather than a retired fixed number.
+          release=$(sed -n 's/.*name="full-circle-release" content="\([0-9][0-9]*\)".*/\1/p' source/index.html)
+          test -n "$release"
+          grep -Fq "full-circle-release\" content=\"$release\"" source/dist/index.html
+          grep -Fq "full-circle-target-v$release" source/dist/fc-worker.js
+          grep -Fq -- "--full-circle-release-style:\"$release\"" source/dist/full-circle-release.css
 
       - name: Verify compiled application and source identity
         working-directory: source
