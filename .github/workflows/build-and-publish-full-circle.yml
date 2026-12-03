@@ -114,6 +114,10 @@ jobs:
           grep -Fq 'openSubstitution' src/components/InterTentPlayerRankings.tsx
           grep -Fq "tab !== 'championship'" src/screens/cadet/CadetLeaderboard.tsx
 
+      - name: Verify sentry invitation design
+        working-directory: source
+        run: grep -Fq 'ariaLabel="Resident to invite"' src/screens/sentry/SentryApp.tsx
+
       - name: Build current application from source
         working-directory: source
         run: npm run build
