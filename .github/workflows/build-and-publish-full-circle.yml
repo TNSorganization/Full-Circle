@@ -95,6 +95,13 @@ jobs:
           grep -Fq 'Change match start time' src/components/InterTentChampionshipPanel.tsx
           grep -Fq 'reschedule_intertent_fixture' src/components/InterTentChampionshipPanel.tsx
 
+      - name: Verify shared championship ranking entry points
+        working-directory: source
+        run: |
+          grep -Fq 'InterTentPlayerRankings' src/components/InterTentChampionshipPanel.tsx
+          grep -Fq 'InterTentChallengeBoard' src/screens/cadet/CadetLeaderboard.tsx
+          grep -Fq 'Return leg' src/lib/interTentChampionship.ts
+
       - name: Build current application from source
         working-directory: source
         run: npm run build
