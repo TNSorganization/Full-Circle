@@ -1,4 +1,4 @@
-# Verify the timed Journey replay release before publishing.
+# Verify the current canonical application before publishing.
 name: Build and publish current Full Circle
 run-name: Publish latest canonical Full Circle source
 
@@ -88,6 +88,12 @@ jobs:
       - name: Verify two Scripture discoveries for every Bible chapter
         working-directory: source
         run: node --experimental-strip-types scripts/chapter-discovery-coverage.test.ts
+
+      - name: Verify instructor match rescheduling control
+        working-directory: source
+        run: |
+          grep -Fq 'Change match start time' src/components/InterTentChampionshipPanel.tsx
+          grep -Fq 'reschedule_intertent_fixture' src/components/InterTentChampionshipPanel.tsx
 
       - name: Build current application from source
         working-directory: source
