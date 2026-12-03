@@ -102,6 +102,12 @@ jobs:
           grep -Fq 'InterTentChallengeBoard' src/screens/cadet/CadetLeaderboard.tsx
           grep -Fq 'Return leg' src/lib/interTentChampionship.ts
 
+      - name: Verify tournament substitution and figures UI
+        working-directory: source
+        run: |
+          grep -Fq 'substitute_intertent_tournament_player' src/components/InterTentSubstitutionControl.tsx
+          grep -Fq 'player_rankings' src/components/InterTentPlayerRankings.tsx
+
       - name: Build current application from source
         working-directory: source
         run: npm run build
