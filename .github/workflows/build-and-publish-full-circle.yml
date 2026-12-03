@@ -118,6 +118,12 @@ jobs:
         working-directory: source
         run: grep -Fq 'ariaLabel="Resident to invite"' src/screens/sentry/SentryApp.tsx
 
+      - name: Verify instructor assignments and active-only tournament rankings
+        working-directory: source
+        run: |
+          grep -Fq 'assign_cadet_to_tent' src/screens/instructor/InstructorApp.tsx
+          grep -Fq 'ranking.values()].filter(p=>!p.removed)' src/components/InterTentPlayerRankings.tsx
+
       - name: Build current application from source
         working-directory: source
         run: npm run build
