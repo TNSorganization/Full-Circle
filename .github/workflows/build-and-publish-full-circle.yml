@@ -108,6 +108,12 @@ jobs:
           grep -Fq 'substitute_intertent_tournament_player' src/components/InterTentSubstitutionControl.tsx
           grep -Fq 'player_rankings' src/components/InterTentPlayerRankings.tsx
 
+      - name: Verify championship avatar substitution and instructor access
+        working-directory: source
+        run: |
+          grep -Fq 'openSubstitution' src/components/InterTentPlayerRankings.tsx
+          grep -Fq "tab !== 'championship'" src/screens/cadet/CadetLeaderboard.tsx
+
       - name: Build current application from source
         working-directory: source
         run: npm run build
