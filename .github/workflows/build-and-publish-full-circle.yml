@@ -1,4 +1,5 @@
 # Verify the current canonical application before publishing.
+# Publish corrected community profile visibility (release 317).
 # Publish profile-first messaging and unread notifications (93bb8dd, release 316).
 name: Build and publish current Full Circle
 run-name: Publish latest canonical Full Circle source
