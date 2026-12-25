@@ -1,3 +1,4 @@
+# Deploy verified release 331 production artifact from canonical dist.
 # Publish release 305: per-player Journey pool and on-board turn countdown.
 # Publish Arena request coalescing and reduced chat polling from canonical production build.
 # Refresh verified production package: Scripture curriculum, bookmark navigation and public insights.
