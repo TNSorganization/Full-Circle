@@ -1,3 +1,4 @@
+# Publish Release 337: repair mobile startup and refuse stale immutable backups.
 # Publish Release 336: Full Circle public homepage, privacy policy, terms and OAuth public information.
 # Publish Release 335: resident navigation, direct reading trivia, and confirmed Championship finalists.
 # Publish Release 334: subscription artwork across every panel.
@@ -164,6 +165,38 @@ jobs:
       - name: Build current application from source
         working-directory: source
         run: npm run build
+
+      - name: Verify current independent CDN backup before publication
+        working-directory: source
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, re, time, urllib.request
+          root = pathlib.Path('dist')
+          worker = (root / 'fc-worker.js').read_text()
+          release = re.search(r'full-circle-target-v(\d+)', worker).group(1)
+          pin = re.search(r'const IMMUTABLE_RELEASE_VERSION = (\d+);', worker).group(1)
+          assert pin == release, 'Immutable backup release number is stale'
+          base = re.search(r"const IMMUTABLE_RELEASE_BASE = '([^']+)'", worker).group(1)
+          shell = re.search(r"const IMMUTABLE_RELEASE_SHELL = '([^']+)'", worker).group(1)
+          assert re.fullmatch(r'https://cdn\.jsdelivr\.net/gh/Partner700/Fullcircle@[0-9a-f]{40}/dist/', base), 'Backup must be immutable'
+          assert re.fullmatch(r'https://cdn\.jsdelivr\.net/gh/Partner700/Fullcircle@[0-9a-f]{40}/dist/release-shell\.txt', shell), 'Backup shell must be immutable'
+          def fetch(url):
+              for attempt in range(3):
+                  try:
+                      with urllib.request.urlopen(url, timeout=20) as response:
+                          return response.read()
+                  except Exception:
+                      if attempt == 2: raise
+                      time.sleep(3)
+          remote = fetch(shell).decode()
+          assert 'name="full-circle-release" content="' + release + '"' in remote, 'Wrong backup release or missing shell'
+          manifest = json.loads((root / 'release-manifest.json').read_bytes())
+          backup_manifest = json.loads(fetch(base + 'release-manifest.json'))
+          assert manifest == backup_manifest, 'CDN manifest differs from the new build; stage a fresh backup'
+          assert hashlib.sha256(fetch(base + 'full-circle-release.css')).digest() == hashlib.sha256((root / 'full-circle-release.css').read_bytes()).digest(), 'CDN stylesheet differs from new build'
+          assert './' + manifest['index.html']['file'] in remote, 'CDN shell and entry script disagree'
+          print('Verified current immutable CDN backup:', release)
+          PY
 
       - name: Prepare GitHub Pages artifact
         run: |
