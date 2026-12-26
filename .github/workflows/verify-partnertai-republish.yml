@@ -1,0 +1,29 @@
+name: Verify PartnerTAI after Git republish
+on:
+  push:
+    branches: ['diagnostics/partnertai-republish-20261226']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Compare live origin files without browser or service worker cache
+        run: |
+          python3 - <<'PY'
+          import re, urllib.request, json, time
+          for site, base in [('PartnerTAI','https://fullcircle.partnertai.com/'),('GitHub Pages','https://tnsorganization.github.io/Full-Circle/')]:
+            for path in ['index.html','fc-worker.js','hostinger-deployment-trigger.txt']:
+              try:
+                req=urllib.request.Request(base+path,headers={'Cache-Control':'no-cache','User-Agent':'FullCircle-Deployment-Verification/1.0'})
+                with urllib.request.urlopen(req,timeout=15) as response:
+                  data=response.read()
+                  release=re.search(rb'full-circle-release" content="(\d+)"',data)
+                  worker=re.search(rb'CACHE_VERSION = \'full-circle-target-v(\d+)\'',data)
+                  marker=b'Canonical build: 03efc12c4594df7e97733274c92d78650ad13cab' in data
+                  print(json.dumps({'site':site,'path':path,'status':response.status,'release':release.group(1).decode() if release else None,'worker_release':worker.group(1).decode() if worker else None,'publication_marker':marker,'content_type':response.headers.get('Content-Type'),'last_modified':response.headers.get('Last-Modified')}))
+              except Exception as e:
+                print(json.dumps({'site':site,'path':path,'error':str(e)}))
+          PY
