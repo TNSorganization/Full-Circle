@@ -1,0 +1,54 @@
+name: Verify Full Circle Google sign-in launch
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/verify-google-sign-in.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check live public documents and Google provider redirect
+        uses: actions/github-script@v7
+        env:
+          SUPABASE_URL: https://ovusyeqbmtvfcrlflrbf.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_HeGFIazo0kNZ53gf1eKuRA_bpfKORje
+        with:
+          script: |
+            const bases = ['https://fullcircle.partnertai.com/','https://tnsorganization.github.io/Full-Circle/'];
+            const docs = {'about.html':'<h1>Full Circle</h1>','privacy.html':'<h1>Privacy Policy</h1>','terms.html':'<h1>Terms of Service</h1>'};
+            let ok = false;
+            for (let attempt = 1; attempt <= 8; attempt++) {
+              const all = await Promise.all(bases.map(async base => {
+                try {
+                  const results = await Promise.all(Object.entries(docs).map(async ([path, marker]) => {
+                    const res = await fetch(base+path+'?fc-public-verify='+Date.now(),{signal:AbortSignal.timeout(15000)});
+                    const body = await res.text();
+                    const match = res.ok && body.includes(marker) && body.includes('tnsorganization@gmail.com');
+                    core.info(base+path+' status='+res.status+' correct_document='+match);
+                    return match;
+                  }));
+                  const worker = await fetch(base+'fc-worker.js?fc-public-verify='+Date.now(),{signal:AbortSignal.timeout(15000)});
+                  const text = await worker.text();
+                  const workerOk = worker.ok && text.includes("publicPages = ['about.html', 'privacy.html', 'terms.html']");
+                  core.info(base+'service_worker_public_pages='+workerOk);
+                  return results.every(Boolean) && workerOk;
+                } catch (error) { core.info(base+' check failed'); return false; }
+              }));
+              if (all.every(Boolean)) { ok = true; break; }
+              if (attempt < 8) await new Promise(r=>setTimeout(r,10000));
+            }
+            const auth = process.env.SUPABASE_URL;
+            const settings = await fetch(auth+'/auth/v1/settings',{headers:{apikey:process.env.SUPABASE_PUBLISHABLE_KEY},signal:AbortSignal.timeout(15000)});
+            const enabled = settings.ok && (await settings.json())?.external?.google === true;
+            core.info('Google provider enabled='+enabled);
+            const authorize = new URL(auth+'/auth/v1/authorize');
+            authorize.searchParams.set('provider','google');authorize.searchParams.set('redirect_to',bases[0]);authorize.searchParams.set('prompt','select_account');
+            const oauth = await fetch(authorize,{redirect:'manual',signal:AbortSignal.timeout(15000)});
+            const redirect = oauth.headers.get('location');
+            const verified = oauth.status >= 300 && oauth.status < 400 && redirect && new URL(redirect).hostname === 'accounts.google.com' && new URL(redirect).searchParams.get('redirect_uri') === auth+'/auth/v1/callback';
+            core.info('Google authorization redirect and callback verified='+Boolean(verified));
+            if (!ok || !enabled || !verified) core.setFailed('Public page or OAuth verification did not pass.');
