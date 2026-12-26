@@ -1,4 +1,4 @@
-name: Verify official Full Circle release after Hostinger repair
+name: Verify official Full Circle release 335 after navigation deploy
 on:
   push:
     branches: ['diagnostics/partnertai-republish-20261226']
@@ -8,24 +8,31 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
       - name: Check public files directly, without browser cache
         run: |
           python3 - <<'PY'
-          import re, urllib.request, json
+          import re, urllib.request, json, time
           def get(base,path):
             req=urllib.request.Request(base+path,headers={'Cache-Control':'no-cache','User-Agent':'FullCircle-Deployment-Verification/1.0'})
             with urllib.request.urlopen(req,timeout=15) as r:
               print(json.dumps({'site':base,'path':path,'status':r.status,'mime':r.headers.get('Content-Type'),'last_modified':r.headers.get('Last-Modified')}))
               return r.read(),r.headers.get('Content-Type','')
           for base in ['https://fullcircle.partnertai.com/','https://tnsorganization.github.io/Full-Circle/']:
-            html,_=get(base,'index.html')
-            assert re.search(rb'full-circle-release" content="334"',html), 'Expected release 334 at '+base
+            for attempt in range(18):
+              try:
+                html,_=get(base,'index.html?fc-verify=335-'+str(attempt))
+                if re.search(rb'full-circle-release" content="335"',html): break
+              except Exception as error:
+                print(type(error).__name__)
+              time.sleep(8)
+            else: raise RuntimeError('Release 335 not available at '+base)
+            assert re.search(rb'full-circle-release" content="335"',html), 'Expected release 335 at '+base
             worker,_=get(base,'fc-worker.js')
-            assert b'full-circle-target-v334' in worker, 'Wrong worker release at '+base
-            css,_=get(base,'full-circle-release.css?v=334')
-            assert b'--full-circle-release-style:"334"' in css, 'Wrong stylesheet release at '+base
+            assert b'full-circle-target-v335' in worker, 'Wrong worker release at '+base
+            css,_=get(base,'full-circle-release.css?v=335')
+            assert b'--full-circle-release-style:"335"' in css, 'Wrong stylesheet release at '+base
             manifest=json.loads(get(base,'release-manifest.json')[0])
             entry=manifest['index.html']['file']
             assert ('./'+entry).encode() in html
@@ -35,5 +42,5 @@ jobs:
             assert corpus['chapters']==1189 and corpus['directedSourceRows']==344799 and corpus['indexedVerses']==31041
             sample=json.loads(get(base,'scripture-threads/judges/8.json')[0])
             assert '1' in sample
-            print('VERIFIED: release 334, matching worker/style/entry and complete Threads manifest at '+base)
+            print('VERIFIED: release 335, matching worker/style/entry and complete Threads manifest at '+base)
           PY
