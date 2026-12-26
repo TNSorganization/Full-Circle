@@ -1,4 +1,4 @@
-name: Verify PartnerTAI after Git republish
+name: Verify official Full Circle release after Hostinger repair
 on:
   push:
     branches: ['diagnostics/partnertai-republish-20261226']
@@ -10,20 +10,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Compare live origin files without browser or service worker cache
+      - name: Check public files directly, without browser cache
         run: |
           python3 - <<'PY'
-          import re, urllib.request, json, time
-          for site, base in [('PartnerTAI','https://fullcircle.partnertai.com/'),('GitHub Pages','https://tnsorganization.github.io/Full-Circle/')]:
-            for path in ['index.html','fc-worker.js','hostinger-deployment-trigger.txt']:
-              try:
-                req=urllib.request.Request(base+path,headers={'Cache-Control':'no-cache','User-Agent':'FullCircle-Deployment-Verification/1.0'})
-                with urllib.request.urlopen(req,timeout=15) as response:
-                  data=response.read()
-                  release=re.search(rb'full-circle-release" content="(\d+)"',data)
-                  worker=re.search(rb'CACHE_VERSION = \'full-circle-target-v(\d+)\'',data)
-                  marker=b'Canonical build: 03efc12c4594df7e97733274c92d78650ad13cab' in data
-                  print(json.dumps({'site':site,'path':path,'status':response.status,'release':release.group(1).decode() if release else None,'worker_release':worker.group(1).decode() if worker else None,'publication_marker':marker,'content_type':response.headers.get('Content-Type'),'last_modified':response.headers.get('Last-Modified')}))
-              except Exception as e:
-                print(json.dumps({'site':site,'path':path,'error':str(e)}))
+          import re, urllib.request, json
+          def get(base,path):
+            req=urllib.request.Request(base+path,headers={'Cache-Control':'no-cache','User-Agent':'FullCircle-Deployment-Verification/1.0'})
+            with urllib.request.urlopen(req,timeout=15) as r:
+              print(json.dumps({'site':base,'path':path,'status':r.status,'mime':r.headers.get('Content-Type'),'last_modified':r.headers.get('Last-Modified')}))
+              return r.read(),r.headers.get('Content-Type','')
+          for base in ['https://fullcircle.partnertai.com/','https://tnsorganization.github.io/Full-Circle/']:
+            html,_=get(base,'index.html')
+            assert re.search(rb'full-circle-release" content="334"',html), 'Expected release 334 at '+base
+            worker,_=get(base,'fc-worker.js')
+            assert b'full-circle-target-v334' in worker, 'Wrong worker release at '+base
+            css,_=get(base,'full-circle-release.css?v=334')
+            assert b'--full-circle-release-style:"334"' in css, 'Wrong stylesheet release at '+base
+            manifest=json.loads(get(base,'release-manifest.json')[0])
+            entry=manifest['index.html']['file']
+            assert ('./'+entry).encode() in html
+            bundle,mime=get(base,entry)
+            assert 'javascript' in mime and len(bundle)>1000
+            corpus=json.loads(get(base,'scripture-threads/manifest.json')[0])
+            assert corpus['chapters']==1189 and corpus['directedSourceRows']==344799 and corpus['indexedVerses']==31041
+            sample=json.loads(get(base,'scripture-threads/judges/8.json')[0])
+            assert '1' in sample
+            print('VERIFIED: release 334, matching worker/style/entry and complete Threads manifest at '+base)
           PY
