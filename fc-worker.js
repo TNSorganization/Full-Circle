@@ -2,8 +2,8 @@ function christmasIconPath(path) { const now=Date.now(); return now>=Date.parse(
 // This cache namespace belongs only to the restored Supabase project. Never
 // reuse a pre-cutover shell: those bundles still address the restricted
 // project and can make an online phone appear permanently offline.
-const CACHE_VERSION = 'full-circle-target-v340';
-const CACHE_STORAGE_VERSION = 'full-circle-target-v340';
+const CACHE_VERSION = 'full-circle-target-v348';
+const CACHE_STORAGE_VERSION = 'full-circle-target-v348';
 const SHELL_CACHE = `${CACHE_STORAGE_VERSION}-shell`;
 const ASSET_CACHE = `${CACHE_STORAGE_VERSION}-assets`;
 const PUBLIC_IMAGE_CACHE = 'full-circle-public-images-v1';
@@ -27,10 +27,10 @@ const MOBILE_DATA_FALLBACK_DELAY_MS = 3_000;
 const SECONDARY_MIRROR_DELAY_MS = 1_200;
 const NETWORK_ATTEMPT_TIMEOUT_MS = 18_000;
 // Immutable CDN backup must be staged and verified for every release.
-const IMMUTABLE_RELEASE_VERSION = 340;
-const IMMUTABLE_RELEASE_BASE = 'https://cdn.jsdelivr.net/gh/Partner700/Fullcircle@2fff39ab505f285245890dcf6dae5c222c653aab/dist/';
+const IMMUTABLE_RELEASE_VERSION = 348;
+const IMMUTABLE_RELEASE_BASE = 'https://cdn.jsdelivr.net/gh/Partner700/Fullcircle@890d9123b6de0f10aed80184496bf25c817a3213/dist/';
 // The CDN snapshots have identical assets, manifest and index blob hashes.
-const IMMUTABLE_RELEASE_SHELL = 'https://cdn.jsdelivr.net/gh/Partner700/Fullcircle@2fff39ab505f285245890dcf6dae5c222c653aab/dist/release-shell.txt';
+const IMMUTABLE_RELEASE_SHELL = 'https://cdn.jsdelivr.net/gh/Partner700/Fullcircle@890d9123b6de0f10aed80184496bf25c817a3213/dist/release-shell.txt';
 const MOBILE_DATA_FALLBACK_BASES = [
   'https://tnsorganization.github.io/Full-Circle/',
   IMMUTABLE_RELEASE_BASE,
@@ -764,6 +764,9 @@ self.addEventListener('push', (event) => {
     const notificationType = String(data.type || data.notification_type || '').toLowerCase();
     const isScriptureAlarm = notificationType === 'scripture_alarm';
     const isAudioCall = notificationType === 'audio_call';
+    const arenaRoom = notificationType==='arena_live' && typeof data.metadata?.room_id==='string' ? data.metadata.room_id : null;
+    const arenaUrl = arenaRoom ? new URL(safeAppNavigationUrl(data.url)) : null;
+    if(arenaUrl){arenaUrl.hash=new URLSearchParams({'fc-tab':'arena','fc-room':arenaRoom,'fc-intent':'witness'}).toString();}
     const isUrgent = isScriptureAlarm || isAudioCall;
     if (isUrgent && data.metadata && data.metadata.expires_at
       && Date.parse(data.metadata.expires_at) <= Date.now()) return;
@@ -776,10 +779,10 @@ self.addEventListener('push', (event) => {
         ? [900, 150, 900, 150, 1200]
         : isScriptureAlarm ? [1200, 120, 1200, 120, 1600] : [200, 100, 200],
       data: {
-        url: safeAppNavigationUrl(data.url),
+        url: arenaUrl ? arenaUrl.href : safeAppNavigationUrl(data.url),
         dateOfArrival: Date.now(),
       },
-      actions: data.actions || [],
+      actions: arenaRoom ? [{action:"witness",title:"Witness"},{action:"challenge",title:"Challenge"}] : data.actions || [],
       tag: data.tag || 'default',
       renotify: isUrgent || data.renotify || false,
       requireInteraction: isUrgent || data.requireInteraction || false,
@@ -804,6 +807,7 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil((async () => {
     const windowClients = await clients.matchAll({ type: 'window', includeUncontrolled: true });
     const targetUrl = new URL(safeAppNavigationUrl(urlToOpen));
+    if(event.action==="witness"||event.action==="challenge"){const params=new URLSearchParams(targetUrl.hash.slice(1));if(params.get("fc-tab")==="arena"&&params.get("fc-room")){params.set("fc-intent",event.action);targetUrl.hash=params.toString();}}
 
     for (const client of windowClients) {
       if (new URL(client.url).pathname !== targetUrl.pathname) continue;
